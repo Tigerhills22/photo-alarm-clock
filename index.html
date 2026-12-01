@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Photo Alarm Clock</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #263349;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --danger: #f43f5e;
+      --success: #10b981;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px;
+    }
+    .container { width: 100%; max-width: 540px; }
+    .clock-card {
+      background: linear-gradient(145deg, #1e293b, #0f172a);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 20px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+      margin-bottom: 24px;
+    }
+    .live-time {
+      font-size: 3.5rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+    }
+    .live-date { color: var(--muted); font-size: 0.95rem; margin-top: 6px; }
+
+    .form-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    .form-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 14px; }
+    .row { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+    input[type="time"], input[type="text"], select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 1rem;
+      flex: 1;
+      min-width: 130px;
+    }
+    input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(1); }
+
+    .photo-upload-box {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s;
+      margin-bottom: 14px;
+      position: relative;
+    }
+    .photo-upload-box:hover { border-color: var(--accent); }
+    .photo-upload-box input { display: none; }
+    .photo-preview {
+      max-height: 140px;
+      max-width: 100%;
+      border-radius: 10px;
+      margin-top: 10px;
+      display: none;
+      object-fit: cover;
+    }
+    .btn {
+      width: 100%;
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn:hover { background: var(--accent-hover); }
+
+    .alarms-list { display: flex; flex-direction: column; gap: 12px; }
+    .alarm-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .alarm-left { display: flex; align-items: center; gap: 14px; }
+    .alarm-thumb {
+      width: 52px;
+      height: 52px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+    .alarm-time { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .alarm-label { font-size: 0.85rem; color: var(--muted); }
+    .alarm-actions { display: flex; align-items: center; gap: 10px; }
+
+    /* Toggle Switch */
+    .switch { position: relative; display: inline-block; width: 46px; height: 26px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer; inset: 0;
+      background-color: #475569; border-radius: 26px; transition: .3s;
+    }
+    .slider:before {
+      position: absolute; content: ""; height: 20px; width: 20px;
+      left: 3px; bottom: 3px; background-color: white; border-radius: 50%; transition: .3s;
+    }
+    input:checked + .slider { background-color: var(--success); }
+    input:checked + .slider:before { transform: translateX(20px); }
+
+    .del-btn {
+      background: rgba(244, 63, 94, 0.15);
+      color: var(--danger);
+      border: none;
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .del-btn:hover { background: rgba(244, 63, 94, 0.3); }
+
+    /* Fullscreen Ring Overlay */
+    .ring-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.96);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 999;
+      text-align: center;
+    }
+    .ring-overlay.active { display: flex; }
+    .ring-photo {
+      width: 260px;
+      height: 260px;
+      object-fit: cover;
+      border-radius: 24px;
+      border: 4px solid var(--accent);
+      box-shadow: 0 0 40px rgba(56, 189, 248, 0.4);
+      margin-bottom: 20px;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+    .ring-time { font-size: 3.5rem; font-weight: 800; color: var(--text); }
+    .ring-label { font-size: 1.3rem; color: var(--accent); margin: 8px 0 28px; }
+    .ring-btns { display: flex; gap: 16px; }
+    .ring-btn {
+      padding: 14px 28px;
+      border-radius: 12px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+    }
+    .snooze-btn { background: #334155; color: var(--text); }
+    .dismiss-btn { background: var(--danger); color: white; }
+    .empty-state { text-align: center; color: var(--muted); padding: 20px; font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="clock-card">
+      <div class="live-time" id="liveTime">00:00:00</div>
+      <div class="live-date" id="liveDate">Loading date...</div>
+    </div>
+
+    <div class="form-card">
+      <div class="form-title">Set New Photo Alarm</div>
+      <div class="row">
+        <input type="time" id="alarmTime" required />
+        <input type="text" id="alarmLabel" placeholder="Label (e.g., Morning Workout)" />
+      </div>
+      <div class="row">
+        <select id="alarmTone">
+          <option value="chime">Gentle Digital Chime</option>
+          <option value="beep">Classic Radar Beep</option>
+          <option value="melody">Morning Synth Arpeggio</option>
+        </select>
+      </div>
+      <label class="photo-upload-box" for="photoInput">
+        <div id="uploadPrompt">Click to attach a wake-up photo (optional)</div>
+        <img id="photoPreview" class="photo-preview" alt="Preview" />
+        <input type="file" id="photoInput" accept="image/*" />
+      </label>
+      <button class="btn" id="addAlarmBtn">+ Add Alarm</button>
+    </div>
+
+    <div class="alarms-list" id="alarmsList"></div>
+  </div>
+
+  <div class="ring-overlay" id="ringOverlay">
+    <img id="ringPhoto" class="ring-photo" src="" alt="Alarm Photo" />
+    <div class="ring-time" id="ringTime">07:00</div>
+    <div class="ring-label" id="ringLabel">Wake Up!</div>
+    <div class="ring-btns">
+      <button class="ring-btn snooze-btn" id="snoozeBtn">Snooze (5m)</button>
+      <button class="ring-btn dismiss-btn" id="dismissBtn">Dismiss</button>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_IMG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 24 24' fill='none' stroke='%2338bdf8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='13' r='8'/%3E%3Cpath d='M12 9v4l2 2'/%3E%3Cpath d='M5 3 2 6'/%3E%3Cpath d='m22 6-3-3'/%3E%3C/svg%3E";
+
+    let alarms = JSON.parse(localStorage.getItem('photo_alarms_v1') || '[]');
+    let currentPhotoBase64 = '';
+    let activeRingingAlarm = null;
+    let audioCtx = null;
+    let soundInterval = null;
+    let lastTriggeredMinute = '';
+
+    // Compress uploaded photo so it safely fits in localStorage
+    document.getElementById('photoInput').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const MAX_SIZE = 480;
+          let w = img.width, h = img.height;
+          if (w > h && w > MAX_SIZE) { h *= MAX_SIZE / w; w = MAX_SIZE; }
+          else if (h > MAX_SIZE) { w *= MAX_SIZE / h; h = MAX_SIZE; }
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          currentPhotoBase64 = canvas.toDataURL('image/jpeg', 0.75);
+          const prev = document.getElementById('photoPreview');
+          prev.src = currentPhotoBase64;
+          prev.style.display = 'inline-block';
+          document.getElementById('uploadPrompt').textContent = 'Photo attached! Click to change';
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function saveAlarms() {
+      localStorage.setItem('photo_alarms_v1', JSON.stringify(alarms));
+    }
+
+    function renderAlarms() {
+      const list = document.getElementById('alarmsList');
+      if (alarms.length === 0) {
+        list.innerHTML = '<div class="empty-state">No alarms set yet. Add one above!</div>';
+        return;
+      }
+      list.innerHTML = alarms.map(a => `
+        <div class="alarm-item">
+          <div class="alarm-left">
+            <img class="alarm-thumb" src="${a.photo || DEFAULT_IMG}" alt="Alarm" />
+            <div>
+              <div class="alarm-time">${a.time}</div>
+              <div class="alarm-label">${escapeHtml(a.label || 'Alarm')} • ${a.tone}</div>
+            </div>
+          </div>
+          <div class="alarm-actions">
+            <label class="switch">
+              <input type="checkbox" ${a.enabled ? 'checked' : ''} onchange="toggleAlarm('${a.id}')">
+              <span class="slider"></span>
+            </label>
+            <button class="del-btn" onclick="deleteAlarm('${a.id}')">Delete</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    document.getElementById('addAlarmBtn').addEventListener('click', () => {
+      const time = document.getElementById('alarmTime').value;
+      if (!time) { alert('Please choose a time first.'); return; }
+      const label = document.getElementById('alarmLabel').value.trim();
+      const tone = document.getElementById('alarmTone').value;
+
+      // Unlock Web Audio on user gesture
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      alarms.push({
+        id: Date.now().toString(),
+        time,
+        label,
+        tone,
+        photo: currentPhotoBase64,
+        enabled: true
+      });
+      alarms.sort((a, b) => a.time.localeCompare(b.time));
+      saveAlarms();
+      renderAlarms();
+
+      // Reset inputs
+      document.getElementById('alarmLabel').value = '';
+      currentPhotoBase64 = '';
+      document.getElementById('photoPreview').style.display = 'none';
+      document.getElementById('uploadPrompt').textContent = 'Click to attach a wake-up photo (optional)';
+    });
+
+    window.toggleAlarm = function(id) {
+      const alarm = alarms.find(a => a.id === id);
+      if (alarm) {
+        alarm.enabled = !alarm.enabled;
+        saveAlarms();
+      }
+    };
+
+    window.deleteAlarm = function(id) {
+      alarms = alarms.filter(a => a.id !== id);
+      saveAlarms();
+      renderAlarms();
+    };
+
+    function playTonePattern(type) {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const now = audioCtx.currentTime;
+      const notes = type === 'beep' ? [880, 880, 880] : type === 'melody' ? [523.25, 659.25, 783.99, 1046.5] : [659.25, 880];
+      notes.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type === 'beep' ? 'square' : 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.22);
+        gain.gain.setValueAtTime(0.18, now + idx * 0.22);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.22 + 0.2);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + idx * 0.22);
+        osc.stop(now + idx * 0.22 + 0.21);
+      });
+    }
+
+    function triggerAlarm(alarm) {
+      activeRingingAlarm = alarm;
+      document.getElementById('ringPhoto').src = alarm.photo || DEFAULT_IMG;
+      document.getElementById('ringTime').textContent = alarm.time;
+      document.getElementById('ringLabel').textContent = alarm.label || 'Wake Up!';
+      document.getElementById('ringOverlay').classList.add('active');
+
+      playTonePattern(alarm.tone);
+      soundInterval = setInterval(() => playTonePattern(alarm.tone), 1500);
+    }
+
+    function stopRinging() {
+      clearInterval(soundInterval);
+      document.getElementById('ringOverlay').classList.remove('active');
+      activeRingingAlarm = null;
+    }
+
+    document.getElementById('dismissBtn').addEventListener('click', () => {
+      if (activeRingingAlarm) {
+        activeRingingAlarm.enabled = false;
+        saveAlarms();
+        renderAlarms();
+      }
+      stopRinging();
+    });
+
+    document.getElementById('snoozeBtn').addEventListener('click', () => {
+      if (activeRingingAlarm) {
+        const now = new Date(Date.now() + 5 * 60000);
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        activeRingingAlarm.time = `${hh}:${mm}`;
+        saveAlarms();
+        renderAlarms();
+      }
+      stopRinging();
+    });
+
+    function updateClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      const currentHM = `${hh}:${mm}`;
+
+      document.getElementById('liveTime').textContent = `${hh}:${mm}:${ss}`;
+      document.getElementById('liveDate').textContent = now.toLocaleDateString(undefined, {
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+      });
+
+      if (ss === '00' && lastTriggeredMinute !== currentHM && !activeRingingAlarm) {
+        const match = alarms.find(a => a.enabled && a.time === currentHM);
+        if (match) {
+          lastTriggeredMinute = currentHM;
+          triggerAlarm(match);
+        }
+      }
+    }
+
+    renderAlarms();
+    updateClock();
+    setInterval(updateClock, 1000);
+  </script>
+</body>
+</html>
